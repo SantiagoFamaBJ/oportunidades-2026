@@ -31,12 +31,15 @@ export function detallePromo(promo: string): string {
   return `Comprás ${a} y te llevás ${b} más sin cargo`
 }
 
-/** true si hay que mostrar precio tachado + % de descuento. */
+/**
+ * true si hay que mostrar precio tachado + % de descuento.
+ * Se decide comparando los precios (no la columna de descuento de la planilla,
+ * que a veces viene en 0 aunque el outlet sea más barato que el de lista).
+ */
 export function tieneDescuento(p: Producto): boolean {
   if (promoDe(p) || sinPrecio(p)) return false
-  if (!p.precio_publico || p.precio_publico <= p.precio_outlet) return false
-  if (p.descuento_pct === 0) return false
-  return true
+  if (!p.precio_publico || !p.precio_outlet) return false
+  return Math.round((1 - p.precio_outlet / p.precio_publico) * 100) >= 1
 }
 
 export function pctDescuento(p: Producto): number {
