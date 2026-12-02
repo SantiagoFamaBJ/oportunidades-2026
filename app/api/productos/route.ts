@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
-import { supabaseAdmin } from '@/lib/supabase'
+import { supabaseAdmin, Producto } from '@/lib/supabase'
+import { seMuestraEnWeb } from '@/lib/precio'
 import { requireCliente, registrarVisitaSiCorresponde } from '@/lib/clienteSession'
 
 export const dynamic = 'force-dynamic'
@@ -19,7 +20,10 @@ export async function GET() {
 
   const fotoDe: Record<string, string> = {}
   for (const f of fotos || []) fotoDe[f.codigo] = f.imagen_url
-  const data = (productos || []).map(p => ({ ...p, imagen_url: fotoDe[p.codigo] ?? null }))
+  // Solo lo que tiene descuento, promo o "Consultar precio"
+  const data = (productos || [])
+    .filter(p => seMuestraEnWeb(p as Producto))
+    .map(p => ({ ...p, imagen_url: fotoDe[p.codigo] ?? null }))
 
   return NextResponse.json(
     { ok: true, data, cliente: r.cliente.nombre ? { nombre: r.cliente.nombre, esAdmin: r.cliente.esAdmin } : null },

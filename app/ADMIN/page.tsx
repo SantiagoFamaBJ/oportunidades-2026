@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from 'react'
 import { supabase, Producto } from '@/lib/supabase'
 import { cargarFotos, subirFoto } from '@/lib/fotos'
 import { adminPost } from '@/lib/adminApi'
+import { seMuestraEnWeb } from '@/lib/precio'
 import ImportarLista from '@/components/admin/ImportarLista'
 import FotosPanel from '@/components/admin/FotosPanel'
 import VendedoresPanel from '@/components/admin/VendedoresPanel'
@@ -19,7 +20,7 @@ export default function AdminPage(): JSX.Element {
   const [search, setSearch] = useState('')
   const [editing, setEditing] = useState<Producto | null>(null)
   const [saveMsg, setSaveMsg] = useState('')
-  const [filter, setFilter] = useState<'all'|'visibles'|'urgente'|'ocultos'|'sin_imagen'>('visibles')
+  const [filter, setFilter] = useState<'all'|'visibles'|'urgente'|'ocultos'|'sin_imagen'|'sin_descuento'>('visibles')
   const [catFilter, setCatFilter] = useState('all')
   const [uploading, setUploading] = useState(false)
   const [tab, setTab] = useState<'productos'|'importar'|'fotos'|'pedidos'|'vendedores'|'accesos'>('productos')
@@ -177,11 +178,12 @@ export default function AdminPage(): JSX.Element {
   }
 
   const filtered = productos.filter(p => {
-    if (filter === 'visibles' && !p.activo) return false
+    if (filter === 'visibles' && !(p.activo && seMuestraEnWeb(p))) return false
+    if (filter === 'sin_descuento' && !(p.activo && !seMuestraEnWeb(p))) return false
     if (filter === 'urgente' && !p.es_urgente) return false
     if (filter === 'ocultos' && p.activo) return false
     // "Sin foto" = productos visibles sin foto (igual que el contador del encabezado)
-    if (filter === 'sin_imagen' && (fotos[p.codigo] || !p.activo)) return false
+    if (filter === 'sin_imagen' && (fotos[p.codigo] || !p.activo || !seMuestraEnWeb(p))) return false
     if (catFilter !== 'all' && p.categoria !== catFilter) return false
     if (search) {
       const q = search.toLowerCase()
@@ -190,7 +192,8 @@ export default function AdminPage(): JSX.Element {
     return true
   })
 
-  const sinImagen = new Set(productos.filter(p => p.activo && !fotos[p.codigo]).map(p => p.codigo)).size
+  const sinImagen = new Set(productos.filter(p => p.activo && seMuestraEnWeb(p) && !fotos[p.codigo]).map(p => p.codigo)).size
+  const sinDescuento = productos.filter(p => p.activo && !seMuestraEnWeb(p)).length
 
   if (!auth) return (
     <div style={s.loginWrap}>
@@ -277,9 +280,9 @@ export default function AdminPage(): JSX.Element {
       {tab === 'productos' && (
         <div style={s.controls}>
           <input style={s.search} type="search" placeholder="Buscar…" value={search} onChange={e=>setSearch(e.target.value)}/>
-          {(['visibles','all','urgente','sin_imagen','ocultos'] as const).map(f=>(
+          {(['visibles','all','urgente','sin_imagen','sin_descuento','ocultos'] as const).map(f=>(
             <button key={f} style={{...s.fBtn,...(filter===f?s.fBtnActive:{})}} onClick={()=>setFilter(f)}>
-              {f==='visibles'?'👁 Visibles':f==='all'?'Todos':f==='urgente'?'🔴 Urgentes':f==='sin_imagen'?'📷 Sin foto':'🚫 Ocultos'}
+              {f==='sin_descuento'?`= Sin descuento (${sinDescuento})`:f==='visibles'?'👁 En la web':f==='all'?'Todos':f==='urgente'?'🔴 Urgentes':f==='sin_imagen'?'📷 Sin foto':'🚫 Ocultos'}
             </button>
           ))}
           <div style={{width:1,height:24,background:'#e4e4e2',flexShrink:0}}/>
@@ -342,6 +345,7 @@ export default function AdminPage(): JSX.Element {
                       title="Click para mostrar/ocultar en la landing">
                       {p.activo?'Visible':'Oculto'}
                     </button>
+                    {p.activo && !seMuestraEnWeb(p) && <div style={{fontSize:10,color:'#999',marginTop:4,whiteSpace:'nowrap'}} title="Tiene el mismo precio que la lista: no aparece en la web">Sin descuento · no aparece</div>}
                   </td>
                   <td style={s.td}>
                     <button style={s.editBtn} onClick={()=>{setEditing({...p});setSaveMsg('')}}>Editar</button>

@@ -2,6 +2,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { Producto } from '@/lib/supabase'
 import { codigoDesdeArchivo, subirFoto, borrarFoto } from '@/lib/fotos'
+import { seMuestraEnWeb } from '@/lib/precio'
 
 type Resultado = { archivo: string; ok: boolean; detalle: string }
 
@@ -21,7 +22,7 @@ export default function FotosPanel({ productos, fotos, onChange }: {
   // Un renglón por código activo (la foto es por código, sirve para todos sus lotes)
   const activos = useMemo(() => {
     const m = new Map<string, Producto>()
-    for (const p of productos) if (p.activo && !m.has(p.codigo)) m.set(p.codigo, p)
+    for (const p of productos) if (p.activo && seMuestraEnWeb(p) && !m.has(p.codigo)) m.set(p.codigo, p)
     return Array.from(m.values()).sort((a, b) => a.codigo.localeCompare(b.codigo))
   }, [productos])
   const faltan = activos.filter(p => !fotos[p.codigo])

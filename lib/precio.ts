@@ -42,6 +42,14 @@ export function tieneDescuento(p: Producto): boolean {
   return Math.round((1 - p.precio_outlet / p.precio_publico) * 100) >= 1
 }
 
+/**
+ * ¿Aparece en la web? Solo lo que tiene descuento, promo o "Consultar precio".
+ * Los lotes con el mismo precio que la lista no se muestran aunque estén visibles en el admin.
+ */
+export function seMuestraEnWeb(p: Producto): boolean {
+  return !!promoDe(p) || !!p.consultar_precio || tieneDescuento(p)
+}
+
 export function pctDescuento(p: Producto): number {
   if (!tieneDescuento(p)) return 0
   return Math.round((1 - p.precio_outlet / p.precio_publico) * 100)
